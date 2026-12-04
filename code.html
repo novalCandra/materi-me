@@ -1,0 +1,1619 @@
+<!DOCTYPE html><html lang="en"><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<title>Role Spinner - Duolingo Gamified Practice Project Generator</title>
+<!-- Google Fonts Nunito -->
+<link href="https://fonts.googleapis.com" rel="preconnect">
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&amp;display=swap" rel="stylesheet">
+<!-- Tailwind CSS CDN -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<!-- Canvas Confetti -->
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+<!-- Lucide Icons -->
+<script src="https://unpkg.com/lucide@latest"></script>
+<script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            nunito: ['Nunito', 'sans-serif'],
+          },
+          colors: {
+            // Red Palette
+            brandRed: '#EF4444',
+            brandRedDark: '#DC2626',
+            brandRedDeep: '#B91C1C',
+            brandRedLight: '#FEE2E2',
+            brandRedGhost: '#FEF2F2',
+
+            // Blue Palette (Royal / Cobalt / Navy)
+            brandBlue: '#2563EB',
+            brandBlueDark: '#1D4ED8',
+            brandBlueDeep: '#1E3A8A',
+            brandBlueLight: '#DBEAFE',
+            brandBlueGhost: '#EFF6FF',
+
+            // Surface & Neutral tones
+            duoGrayText: '#1E293B',
+            duoGraySub: '#64748B',
+            duoBorder: '#E2E8F0',
+            duoBorderDark: '#CBD5E1',
+            duoSurface: '#F8FAFC',
+            duoSurfaceAlt: '#F1F5F9',
+          },
+          boxShadow: {
+            'rwb-red': '0 4px 0 #B91C1C',
+            'rwb-red-active': '0 0px 0 #B91C1C',
+            'rwb-blue': '0 4px 0 #1E40AF',
+            'rwb-blue-active': '0 0px 0 #1E40AF',
+            'rwb-white': '0 4px 0 #CBD5E1',
+            'duo-card': '0 4px 0 #E2E8F0',
+            'duo-card-hover': '0 6px 0 #CBD5E1',
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Nunito', sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      background-color: #F8FAFC;
+      color: #1E293B;
+    }
+
+    /* 3D Button press effect */
+    .btn-3d {
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+    }
+    .btn-3d:active {
+      transform: translateY(4px);
+    }
+    .btn-3d-red {
+      box-shadow: 0 4px 0 #B91C1C;
+    }
+    .btn-3d-red:active {
+      box-shadow: 0 0 0 #B91C1C;
+    }
+    .btn-3d-blue {
+      box-shadow: 0 4px 0 #1E40AF;
+    }
+    .btn-3d-blue:active {
+      box-shadow: 0 0 0 #1E40AF;
+    }
+    .btn-3d-white {
+      box-shadow: 0 4px 0 #CBD5E1;
+    }
+    .btn-3d-white:active {
+      box-shadow: 0 0 0 #CBD5E1;
+    }
+
+    /* Chunky Gamified Cards */
+    .duo-card {
+      border: 2px solid #E2E8F0;
+      border-bottom-width: 5px;
+      border-radius: 1.25rem;
+      transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .duo-card:hover {
+      border-color: #CBD5E1;
+      transform: translateY(-2px);
+    }
+
+    /* Circular arc canvas and wheel container */
+    .wheel-container {
+      position: relative;
+      height: 480px;
+      overflow: hidden;
+      touch-action: pan-x;
+    }
+
+    /* Custom smooth scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F1F5F9;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+
+    /* Animated entry for cards */
+    @keyframes slideUpStagger {
+      from {
+        opacity: 0;
+        transform: translateY(24px) scale(0.97);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+    .animate-reveal {
+      animation: slideUpStagger 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.2) forwards;
+    }
+
+    /* Sound click simulation */
+    .haptic-tick {
+      transition: transform 0.05s ease;
+    }
+  </style>
+</head>
+<body class="bg-[#F8FAFC] text-[#1E293B] min-h-screen flex flex-col font-nunito antialiased selection:bg-brandBlueLight selection:text-brandBlueDark">
+<!-- TOP GAMIFIED DUOLINGO NAVIGATION BAR: RED, WHITE, AND BLUE -->
+<header class="sticky top-0 z-40 bg-white border-b-2 border-duoBorder px-4 sm:px-8 py-3 transition-shadow shadow-sm">
+<div class="max-w-7xl mx-auto flex items-center justify-between">
+<!-- Brand & Mascot Logo -->
+<div class="flex items-center gap-3 cursor-pointer" onclick="switchTab('spinner')">
+<div class="w-11 h-11 bg-brandRed rounded-2xl flex items-center justify-center text-white font-black text-2xl shadow-rwb-red transform -rotate-3 hover:rotate-0 transition-transform">
+          ⚡
+        </div>
+<div>
+<div class="flex items-center gap-1.5">
+<span class="text-2xl font-black tracking-tight text-[#1E293B]">Role<span class="text-brandRed">Spinner</span></span>
+<span class="bg-brandBlueGhost text-brandBlueDark text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full border border-blue-200">PRO RWB</span>
+</div>
+<p class="text-xs font-bold text-duoGraySub hidden sm:block">Level up your tech career • Red, White &amp; Blue edition</p>
+</div>
+</div>
+<!-- Navigation Tabs (Center Desktop) -->
+<nav class="hidden md:flex items-center gap-2 bg-duoSurface p-1.5 rounded-2xl border-2 border-duoBorder">
+<button class="flex items-center gap-2 px-5 py-2 rounded-xl font-extrabold text-sm transition-all bg-white text-brandRed shadow-sm border border-duoBorder" id="nav-btn-spinner" onclick="switchTab('spinner')">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="compass" class="lucide lucide-compass w-4 h-4"><path d="m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z"></path><circle cx="12" cy="12" r="10"></circle></svg>
+          Role Spinner
+        </button>
+<button class="flex items-center gap-2 px-5 py-2 rounded-xl font-extrabold text-sm transition-all text-duoGraySub hover:text-[#1E293B]" id="nav-btn-brief" onclick="switchTab('brief')">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="file-code" class="lucide lucide-file-code w-4 h-4"><path d="M10 12.5 8 15l2 2.5"></path><path d="m14 12.5 2 2.5-2 2.5"></path><path d="M14 2v4a2 2 0 0 0 2 2h4"></path><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"></path></svg>
+          Project Brief
+          <span class="w-2 h-2 rounded-full bg-brandRed" id="brief-badge-dot"></span>
+</button>
+<button class="flex items-center gap-2 px-5 py-2 rounded-xl font-extrabold text-sm transition-all text-duoGraySub hover:text-[#1E293B]" id="nav-btn-progress" onclick="switchTab('progress')">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="trophy" class="lucide lucide-trophy w-4 h-4"><path d="M10 14.66v1.626a2 2 0 0 1-.976 1.696A5 5 0 0 0 7 21.978"></path><path d="M14 14.66v1.626a2 2 0 0 0 .976 1.696A5 5 0 0 1 17 21.978"></path><path d="M18 9h1.5a1 1 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z"></path><path d="M6 9H4.5a1 1 0 0 1 0-5H6"></path></svg>
+          My Progress
+        </button>
+</nav>
+<!-- Gamified Badges: Streak, XP, Done Projects -->
+<div class="flex items-center gap-2 sm:gap-4">
+<!-- Streak (Red Flame) -->
+
+<!-- XP Gems (Cobalt Blue Gem) -->
+
+<!-- Completed Counter (Patriotic Star/Check) -->
+
+<!-- Sound Toggle -->
+<button class="w-10 h-10 rounded-2xl bg-duoSurface border-2 border-duoBorder flex items-center justify-center text-duoGraySub hover:text-brandRed hover:border-brandRed transition-colors" id="sound-toggle" onclick="toggleAudio()" title="Toggle audio feedback">
+
+</button>
+</div>
+</div>
+<!-- Mobile Nav Bar (Sub-header) -->
+<div class="flex md:hidden mt-2.5 pt-2.5 border-t border-duoBorder justify-around text-xs font-black">
+<button class="py-1 px-3 text-brandRed border-b-2 border-brandRed flex items-center gap-1" id="mob-nav-spinner" onclick="switchTab('spinner')">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="compass" class="lucide lucide-compass w-3.5 h-3.5"><path d="m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z"></path><circle cx="12" cy="12" r="10"></circle></svg> Spinner
+      </button>
+<button class="py-1 px-3 text-duoGraySub flex items-center gap-1" id="mob-nav-brief" onclick="switchTab('brief')">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="file-code" class="lucide lucide-file-code w-3.5 h-3.5"><path d="M10 12.5 8 15l2 2.5"></path><path d="m14 12.5 2 2.5-2 2.5"></path><path d="M14 2v4a2 2 0 0 0 2 2h4"></path><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"></path></svg> Brief
+      </button>
+<button class="py-1 px-3 text-duoGraySub flex items-center gap-1" id="mob-nav-progress" onclick="switchTab('progress')">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="trophy" class="lucide lucide-trophy w-3.5 h-3.5"><path d="M10 14.66v1.626a2 2 0 0 1-.976 1.696A5 5 0 0 0 7 21.978"></path><path d="M14 14.66v1.626a2 2 0 0 0 .976 1.696A5 5 0 0 1 17 21.978"></path><path d="M18 9h1.5a1 1 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z"></path><path d="M6 9H4.5a1 1 0 0 1 0-5H6"></path></svg> Progress
+      </button>
+</div>
+</header>
+<!-- MAIN APP CONTAINER -->
+<main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 flex flex-col">
+<!-- ========================================== -->
+<!-- VIEW 1: ROLE SPINNER SCREEN (HOME)        -->
+<!-- ========================================== -->
+<section class="block w-full flex-1" id="view-spinner">
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center min-h-[580px]">
+<!-- Left Column: Hero Title, Mode Selector, Action Buttons -->
+<div class="lg:col-span-5 flex flex-col justify-center space-y-6">
+<div class="space-y-2">
+<div class="inline-flex items-center gap-2 px-3 py-1 bg-brandRedLight rounded-full text-brandRedDark font-black text-xs uppercase tracking-wider border border-red-200">
+<span class="w-2 h-2 rounded-full bg-brandRed animate-ping"></span>
+              Practice Machine • 10 Tech Roles
+            </div>
+<h1 class="text-4xl sm:text-5xl font-black text-[#1E293B] tracking-tight leading-tight">
+              Spin to craft your next <span class="text-brandRed">masterpiece.</span>
+</h1>
+<p class="text-base text-duoGraySub font-bold leading-relaxed">
+              Drag the wheel arc or hit <span class="text-brandRed font-black">SPIN</span>. Lock in a role to unlock a realistic project brief, acceptance criteria checklist, and XP rewards.
+            </p>
+</div>
+<!-- Mode Selector Pill: Sequential vs Random -->
+<div class="bg-white p-2 rounded-2xl border-2 border-duoBorder flex items-center gap-2 max-w-md shadow-sm">
+<button class="flex-1 py-2.5 px-4 rounded-xl font-extrabold text-sm flex items-center justify-center gap-2 transition-all bg-brandBlue text-white shadow-rwb-blue" id="mode-random" onclick="setSpinMode('random')">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="shuffle" class="lucide lucide-shuffle w-4 h-4"><path d="m18 14 4 4-4 4"></path><path d="m18 2 4 4-4 4"></path><path d="M2 18h1.973a4 4 0 0 0 3.3-1.7l5.454-8.6a4 4 0 0 1 3.3-1.7H22"></path><path d="M2 6h1.972a4 4 0 0 1 3.6 2.2"></path><path d="M22 18h-6.041a4 4 0 0 1-3.3-1.8l-.359-.45"></path></svg> Random Mode
+            </button>
+<button class="flex-1 py-2.5 px-4 rounded-xl font-extrabold text-sm flex items-center justify-center gap-2 transition-all text-duoGraySub hover:bg-duoSurface" id="mode-guided" onclick="setSpinMode('guided')">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="list-ordered" class="lucide lucide-list-ordered w-4 h-4"><path d="M10 12h11"></path><path d="M10 18h11"></path><path d="M10 6h11"></path><path d="M4 10h2"></path><path d="M4 6h1v4"></path><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"></path></svg> Incomplete Only
+            </button>
+</div>
+<!-- Big Action Buttons: Bold Red Spin + Crisp White Brief -->
+<div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2">
+<button class="btn-3d btn-3d-red bg-brandRed hover:bg-[#E03838] text-white text-xl font-black py-4 px-10 rounded-2xl flex items-center justify-center gap-3 active:translate-y-1 transition-all shadow-rwb-red" id="btn-spin-main" onclick="triggerSpin()">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="sparkles" class="lucide lucide-sparkles w-6 h-6 animate-spin"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"></path><path d="M20 3v4"></path><path d="M22 5h-4"></path><path d="M4 17v2"></path><path d="M5 18H3"></path></svg>
+              SPIN THE WHEEL!
+            </button>
+<button class="btn-3d btn-3d-white bg-white hover:bg-duoSurface text-[#1E293B] text-base font-extrabold py-4 px-6 rounded-2xl border-2 border-duoBorder flex items-center justify-center gap-2" onclick="goToSelectedBrief()">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="eye" class="lucide lucide-eye w-5 h-5 text-brandBlue"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"></path><circle cx="12" cy="12" r="3"></circle></svg>
+              View Brief
+            </button>
+</div>
+<!-- Hotkey Tip -->
+<div class="flex items-center gap-2 text-xs font-bold text-duoGraySub">
+<kbd class="px-2 py-1 bg-white border border-duoBorder rounded-lg font-black text-[#1E293B] shadow-sm">SPACE</kbd>
+<span>or Drag the wheel to spin anytime</span>
+</div>
+<!-- Selected Role Quick Card -->
+<div class="p-4 rounded-2xl bg-white border-2 border-duoBorder flex items-center justify-between shadow-sm">
+<div class="flex items-center gap-3">
+<div class="w-12 h-12 rounded-2xl flex items-center justify-center text-white bg-brandRed shadow-sm border border-red-300" id="quick-role-icon-box" style="background-color: rgb(239, 68, 68);">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="server" class="lucide lucide-server lucide-palette lucide-cloud lucide-sparkles lucide-monitor w-6 h-6" id="quick-role-icon"><rect width="20" height="8" x="2" y="2" rx="2" ry="2"></rect><rect width="20" height="8" x="2" y="14" rx="2" ry="2"></rect><line x1="6" x2="6.01" y1="6" y2="6"></line><line x1="6" x2="6.01" y1="18" y2="18"></line></svg>
+</div>
+<div>
+<span class="text-xs font-black uppercase text-duoGraySub tracking-wider">Active Target</span>
+<h4 class="text-lg font-black text-[#1E293B]" id="quick-role-title">Back-end Engineer</h4>
+</div>
+</div>
+<span class="text-xs font-black px-3 py-1 bg-red-50 text-brandRed border border-red-200 rounded-full" id="quick-role-diff">HARD</span>
+</div>
+</div>
+<!-- Right Column: Vertical Curved Arc Spinner in Red/White/Blue styling -->
+<div class="lg:col-span-7 flex flex-col items-center justify-center relative">
+<div class="relative w-full max-w-[560px] h-[520px] bg-white rounded-3xl border-2 border-duoBorder p-4 shadow-sm overflow-hidden flex items-center justify-end select-none">
+<!-- Wheel Header Helper Tag -->
+<div class="absolute top-4 left-6 z-20 flex items-center gap-2 bg-duoSurface px-3 py-1.5 rounded-full border border-duoBorder text-xs font-extrabold text-duoGraySub">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="mouse-pointer-2" class="lucide lucide-mouse-pointer-2 w-3.5 h-3.5 text-brandRed"><path d="M4.037 4.688a.495.495 0 0 1 .651-.651l16 6.5a.5.5 0 0 1-.063.947l-6.124 1.58a2 2 0 0 0-1.438 1.435l-1.579 6.126a.5.5 0 0 1-.947.063z"></path></svg>
+<span>Drag vertically or scroll</span>
+</div>
+<!-- Arc Background SVG Line (Cobalt / Royal guides) -->
+<svg class="absolute inset-0 w-full h-full pointer-events-none z-0" viewBox="0 0 560 520">
+<!-- Soft curved arc guide line toward right side -->
+<path d="M 400 20 Q 520 260 400 500" fill="none" stroke="#CBD5E1" stroke-dasharray="6 6" stroke-width="3"></path>
+<!-- Outer decorative glow circle -->
+<circle cx="280" cy="260" fill="none" r="280" stroke="#E2E8F0" stroke-width="1.5"></circle>
+</svg>
+<!-- Center Horizontal Alignment Target Guideline with subtle Royal Blue wash -->
+<div class="absolute top-1/2 left-0 right-0 h-[88px] -translate-y-1/2 bg-gradient-to-r from-blue-50/20 via-blue-50/70 to-blue-100/50 pointer-events-none border-y-2 border-brandBlue/30 z-0 rounded-2xl"></div>
+<!-- Right Edge Knob / Handle on the Arc: Navy Blue & Red Accent -->
+<div class="absolute right-4 top-1/2 -translate-y-1/2 z-20 flex items-center">
+<div class="w-4 h-16 bg-[#1E3A8A] rounded-full shadow-md flex flex-col items-center justify-center gap-1 border-2 border-white">
+<span class="w-1.5 h-1.5 bg-brandRed rounded-full"></span>
+<span class="w-1.5 h-1.5 bg-white/80 rounded-full"></span>
+<span class="w-1.5 h-1.5 bg-brandBlueLight rounded-full"></span>
+</div>
+</div>
+<!-- Top and Bottom Fade Gradients for Arc Items -->
+<div class="absolute top-0 left-0 right-0 h-20 bg-gradient-to-b from-white via-white/80 to-transparent pointer-events-none z-10"></div>
+<div class="absolute bottom-0 left-0 right-0 h-20 bg-gradient-to-t from-white via-white/80 to-transparent pointer-events-none z-10"></div>
+<!-- Interactive Arc Stage where 10 role pills are dynamically positioned -->
+<div class="relative w-full h-full cursor-grab active:cursor-grabbing z-10" id="arc-stage"><div class="absolute flex items-center gap-3 transition-opacity duration-75 pointer-events-auto" style="transform: translate(104.46px, -78.1374px) translate(-100%, -50%) scale(0.65); opacity: 0.12; z-index: 16;">
+            <div class="text-xs font-black text-duoGraySub whitespace-nowrap select-none transition-transform" style="transform: rotate(-72.00000000000001deg)">
+              Data Science &amp; Analysis
+            </div>
+            <div class="w-11 h-11 rounded-2xl bg-white border-2 border-duoBorder flex items-center justify-center shadow-xs transition-transform hover:border-blue-300" style="color: #EF4444;">
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="bar-chart-3" class="lucide lucide-bar-chart-3 w-5 h-5" style="stroke-width: 2.2;"><path d="M3 3v16a2 2 0 0 0 2 2h16"></path><path d="M18 17V9"></path><path d="M13 17V5"></path><path d="M8 17v-3"></path></svg>
+            </div>
+          </div><div class="absolute flex items-center gap-3 transition-opacity duration-75 pointer-events-auto" style="transform: translate(245.066px, -63.3592px) translate(-100%, -50%) scale(0.67); opacity: 0.16; z-index: 17;">
+            <div class="text-xs font-black text-duoGraySub whitespace-nowrap select-none transition-transform" style="transform: rotate(-54deg)">
+              ML Engineer
+            </div>
+            <div class="w-11 h-11 rounded-2xl bg-white border-2 border-duoBorder flex items-center justify-center shadow-xs transition-transform hover:border-blue-300" style="color: #1E40AF;">
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="cpu" class="lucide lucide-cpu w-5 h-5" style="stroke-width: 2.2;"><path d="M12 20v2"></path><path d="M12 2v2"></path><path d="M17 20v2"></path><path d="M17 2v2"></path><path d="M2 12h2"></path><path d="M2 17h2"></path><path d="M2 7h2"></path><path d="M20 12h2"></path><path d="M20 17h2"></path><path d="M20 7h2"></path><path d="M7 20v2"></path><path d="M7 2v2"></path><rect x="4" y="4" width="16" height="16" rx="2"></rect><rect x="8" y="8" width="8" height="8" rx="1"></rect></svg>
+            </div>
+          </div><div class="absolute flex items-center gap-3 transition-opacity duration-75 pointer-events-auto" style="transform: translate(367.504px, 7.33076px) translate(-100%, -50%) scale(0.83); opacity: 0.44; z-index: 18;">
+            <div class="text-xs font-black text-duoGraySub whitespace-nowrap select-none transition-transform" style="transform: rotate(-36.00000000000001deg)">
+              AI Engineer
+            </div>
+            <div class="w-11 h-11 rounded-2xl bg-white border-2 border-duoBorder flex items-center justify-center shadow-xs transition-transform hover:border-blue-300" style="color: #DC2626;">
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="sparkles" class="lucide lucide-sparkles w-5 h-5" style="stroke-width: 2.2;"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"></path><path d="M20 3v4"></path><path d="M22 5h-4"></path><path d="M4 17v2"></path><path d="M5 18H3"></path></svg>
+            </div>
+          </div><div class="absolute flex items-center gap-3 transition-opacity duration-75 pointer-events-auto" style="transform: translate(450.605px, 121.71px) translate(-100%, -50%) scale(0.99); opacity: 0.72; z-index: 19;">
+            <div class="text-xs font-black text-duoGraySub whitespace-nowrap select-none transition-transform" style="transform: rotate(-18.000000000000004deg)">
+              Front-end Engineer
+            </div>
+            <div class="w-11 h-11 rounded-2xl bg-white border-2 border-duoBorder flex items-center justify-center shadow-xs transition-transform hover:border-blue-300" style="color: #2563EB;">
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="monitor" class="lucide lucide-monitor w-5 h-5" style="stroke-width: 2.2;"><rect width="20" height="14" x="2" y="3" rx="2"></rect><line x1="8" x2="16" y1="21" y2="21"></line><line x1="12" x2="12" y1="17" y2="21"></line></svg>
+            </div>
+          </div><div class="absolute flex items-center gap-3 transition-opacity duration-75 pointer-events-auto" style="transform: translate(480px, 260px) translate(-100%, -50%) scale(1.15); opacity: 1; z-index: 30;">
+            <div class="bg-white border-2 border-brandRed px-4 py-2 rounded-2xl shadow-md flex items-center gap-2 transform" style="transform: rotate(0deg)">
+              <span class="w-2.5 h-2.5 rounded-full bg-brandRed"></span>
+              <span class="text-sm font-black text-[#1E293B] tracking-tight whitespace-nowrap">Back-end Engineer</span>
+            </div>
+            <div class="w-14 h-14 rounded-2xl bg-brandRedLight border-2 border-brandRed flex items-center justify-center text-brandRed shadow-md transform hover:scale-105 transition-transform">
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="server" class="lucide lucide-server w-7 h-7" style="stroke-width: 2.5;"><rect width="20" height="8" x="2" y="2" rx="2" ry="2"></rect><rect width="20" height="8" x="2" y="14" rx="2" ry="2"></rect><line x1="6" x2="6.01" y1="6" y2="6"></line><line x1="6" x2="6.01" y1="18" y2="18"></line></svg>
+            </div>
+          </div><div class="absolute flex items-center gap-3 transition-opacity duration-75 pointer-events-auto" style="transform: translate(450.605px, 398.29px) translate(-100%, -50%) scale(0.99); opacity: 0.72; z-index: 19;">
+            <div class="text-xs font-black text-duoGraySub whitespace-nowrap select-none transition-transform" style="transform: rotate(18.000000000000004deg)">
+              QA Engineer
+            </div>
+            <div class="w-11 h-11 rounded-2xl bg-white border-2 border-duoBorder flex items-center justify-center shadow-xs transition-transform hover:border-blue-300" style="color: #1D4ED8;">
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="bug" class="lucide lucide-bug w-5 h-5" style="stroke-width: 2.2;"><path d="m8 2 1.88 1.88"></path><path d="M14.12 3.88 16 2"></path><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"></path><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"></path><path d="M12 20v-9"></path><path d="M6.53 9C4.6 8.8 3 7.1 3 5"></path><path d="M6 13H2"></path><path d="M3 21c0-2.1 1.7-3.9 3.8-4"></path><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"></path><path d="M22 13h-4"></path><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"></path></svg>
+            </div>
+          </div><div class="absolute flex items-center gap-3 transition-opacity duration-75 pointer-events-auto" style="transform: translate(367.504px, 512.669px) translate(-100%, -50%) scale(0.83); opacity: 0.44; z-index: 18;">
+            <div class="text-xs font-black text-duoGraySub whitespace-nowrap select-none transition-transform" style="transform: rotate(36.00000000000001deg)">
+              DevOps Engineer
+            </div>
+            <div class="w-11 h-11 rounded-2xl bg-white border-2 border-duoBorder flex items-center justify-center shadow-xs transition-transform hover:border-blue-300" style="color: #DC2626;">
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="infinity" class="lucide lucide-infinity w-5 h-5" style="stroke-width: 2.2;"><path d="M6 16c5 0 7-8 12-8a4 4 0 0 1 0 8c-5 0-7-8-12-8a4 4 0 1 0 0 8"></path></svg>
+            </div>
+          </div><div class="absolute flex items-center gap-3 transition-opacity duration-75 pointer-events-auto" style="transform: translate(245.066px, 583.359px) translate(-100%, -50%) scale(0.67); opacity: 0.16; z-index: 17;">
+            <div class="text-xs font-black text-duoGraySub whitespace-nowrap select-none transition-transform" style="transform: rotate(54deg)">
+              Cloud Engineer
+            </div>
+            <div class="w-11 h-11 rounded-2xl bg-white border-2 border-duoBorder flex items-center justify-center shadow-xs transition-transform hover:border-blue-300" style="color: #3B82F6;">
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="cloud" class="lucide lucide-cloud w-5 h-5" style="stroke-width: 2.2;"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path></svg>
+            </div>
+          </div><div class="absolute flex items-center gap-3 transition-opacity duration-75 pointer-events-auto" style="transform: translate(104.46px, 598.137px) translate(-100%, -50%) scale(0.65); opacity: 0.12; z-index: 16;">
+            <div class="text-xs font-black text-duoGraySub whitespace-nowrap select-none transition-transform" style="transform: rotate(72.00000000000001deg)">
+              UI/UX Designer
+            </div>
+            <div class="w-11 h-11 rounded-2xl bg-white border-2 border-duoBorder flex items-center justify-center shadow-xs transition-transform hover:border-blue-300" style="color: #B91C1C;">
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="palette" class="lucide lucide-palette w-5 h-5" style="stroke-width: 2.2;"><path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"></path><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"></circle><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"></circle><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"></circle><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"></circle></svg>
+            </div>
+          </div></div>
+</div>
+<!-- Bottom Wheel Control Hint -->
+<div class="flex items-center gap-6 mt-4 text-xs font-bold text-duoGraySub">
+<span class="flex items-center gap-1.5">
+<span class="w-3 h-3 rounded-full bg-brandRed border border-red-300"></span> Selected Role
+            </span>
+<span class="flex items-center gap-1.5">
+<span class="w-3 h-3 rounded-full bg-duoSurface border border-duoBorder"></span> Squircle Items
+            </span>
+<button class="p-1.5 rounded-lg border border-duoBorder hover:bg-white text-xs font-black transition-colors" onclick="stepWheel(-1)">▲ Prev</button>
+<button class="p-1.5 rounded-lg border border-duoBorder hover:bg-white text-xs font-black transition-colors" onclick="stepWheel(1)">▼ Next</button>
+</div>
+</div>
+</div>
+</section>
+<!-- ========================================== -->
+<!-- VIEW 2: PROJECT BRIEF SCREEN              -->
+<!-- ========================================== -->
+<section class="w-full flex-1 hidden" id="view-brief">
+<div class="max-w-4xl mx-auto space-y-6">
+<!-- Header Banner with Breadcrumb & Action -->
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-3xl border-2 border-duoBorder shadow-sm">
+<div class="flex items-center gap-4">
+<button class="w-10 h-10 rounded-2xl bg-duoSurface border-2 border-duoBorder flex items-center justify-center text-duoGraySub hover:text-brandRed hover:border-brandRed transition-colors" onclick="switchTab('spinner')">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="arrow-left" class="lucide lucide-arrow-left w-5 h-5"><path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path></svg>
+</button>
+<div>
+<div class="flex items-center gap-2">
+<span class="text-xs font-extrabold uppercase text-duoGraySub">Practice Assignment</span>
+<span class="text-xs font-black px-2.5 py-0.5 rounded-full bg-brandRedLight text-brandRedDark border border-red-200" id="brief-status-pill">Completed 🎉</span>
+</div>
+<h2 class="text-2xl font-black text-[#1E293B]" id="brief-header-title">Cloud Engineer Practice Brief</h2>
+</div>
+</div>
+<div class="flex items-center gap-3">
+<button class="btn-3d btn-3d-white bg-white hover:bg-duoSurface text-[#1E293B] font-extrabold text-sm py-2.5 px-4 rounded-xl border-2 border-duoBorder flex items-center gap-2" onclick="triggerSpinAndShow()">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="refresh-cw" class="lucide lucide-refresh-cw w-4 h-4 text-brandRed"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path></svg>
+              Spin Another
+            </button>
+<button class="btn-3d btn-3d-white bg-white hover:bg-duoSurface text-[#1E293B] font-extrabold text-sm py-2.5 px-5 rounded-xl border-2 border-duoBorder flex items-center gap-2" id="brief-status-btn" onclick="cycleProjectStatus()">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="check-circle" class="lucide lucide-check-circle w-4 h-4"><path d="M21.801 10A10 10 0 1 1 17 3.335"></path><path d="m9 11 3 3L22 4"></path></svg>
+<span id="brief-status-btn-text">Reopen Project</span>
+</button>
+</div>
+</div>
+<!-- 4 REVEAL CARDS (Role, Project, Case, New Material) -->
+<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+<!-- Card 1: Role -->
+<div class="duo-card bg-white p-5 space-y-3 animate-reveal" style="animation-delay: 0.05s;">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2.5">
+<div class="w-9 h-9 rounded-xl flex items-center justify-center text-white bg-brandRed shadow-sm font-black border border-red-200" id="card-role-icon" style="background-color: rgb(59, 130, 246);"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="cloud" class="lucide lucide-cloud w-5 h-5"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path></svg></div>
+<span class="text-xs font-black uppercase tracking-wider text-duoGraySub">1. Role</span>
+</div>
+<span class="text-xs font-bold px-2 py-0.5 rounded-md bg-blue-50 text-brandBlue font-mono border border-blue-100" id="card-role-tag">ROLE #05</span>
+</div>
+<h3 class="text-xl font-black text-[#1E293B]" id="card-role-name">Cloud Engineer</h3>
+<p class="text-sm font-semibold text-duoGraySub" id="card-role-desc">
+              Specialized in responsive components, accessibility, micro-interactions, and state management.
+            </p>
+</div>
+<!-- Card 2: Project (Title + Difficulty) -->
+<div class="duo-card bg-white p-5 space-y-3 animate-reveal" style="animation-delay: 0.12s;">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2.5">
+<div class="w-9 h-9 rounded-xl flex items-center justify-center text-white bg-brandBlue shadow-sm font-black border border-blue-300">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="lightbulb" class="lucide lucide-lightbulb w-5 h-5"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"></path><path d="M9 18h6"></path><path d="M10 22h4"></path></svg>
+</div>
+<span class="text-xs font-black uppercase tracking-wider text-duoGraySub">2. Project</span>
+</div>
+<span class="text-xs font-black px-2.5 py-0.5 rounded-full bg-blue-50 text-brandBlue border border-blue-200" id="card-proj-diff">EASY DIFFICULTY</span>
+</div>
+<h3 class="text-xl font-black text-[#1E293B]" id="card-proj-title">Serverless Event-Driven Thumbnail Ingestion</h3>
+<p class="text-sm font-semibold text-duoGraySub">
+              Estimated effort: ~3 to 4 hours of focused coding practice.
+            </p>
+</div>
+<!-- Card 3: Case (Real-World Scenario) -->
+<div class="duo-card bg-white p-5 space-y-3 animate-reveal" style="animation-delay: 0.18s;">
+<div class="flex items-center gap-2.5">
+<div class="w-9 h-9 rounded-xl flex items-center justify-center text-white bg-brandBlueDark shadow-sm font-black">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="briefcase" class="lucide lucide-briefcase w-5 h-5"><path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path><rect width="20" height="14" x="2" y="6" rx="2"></rect></svg>
+</div>
+<span class="text-xs font-black uppercase tracking-wider text-duoGraySub">3. Real-World Case</span>
+</div>
+<p class="text-sm font-bold text-[#1E293B] leading-relaxed" id="card-case-text">An online marketplace userbase is uploading 4K camera photos directly to storage buckets, causing immense bandwidth costs and slowing mobile app catalog browsing.</p>
+</div>
+<!-- Card 4: New Material (What to Learn) -->
+<div class="duo-card bg-white p-5 space-y-3 animate-reveal" style="animation-delay: 0.25s;">
+<div class="flex items-center gap-2.5">
+<div class="w-9 h-9 rounded-xl flex items-center justify-center text-white bg-brandRed shadow-sm font-black">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="graduation-cap" class="lucide lucide-graduation-cap w-5 h-5"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"></path><path d="M22 10v6"></path><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"></path></svg>
+</div>
+<span class="text-xs font-black uppercase tracking-wider text-duoGraySub">4. New Material To Learn</span>
+</div>
+<div class="flex flex-wrap gap-2 pt-1" id="card-material-list"><span class="text-xs font-black px-3 py-1.5 rounded-xl bg-duoSurface border border-duoBorder text-[#1E293B] flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-brandRed"></span> S3 / Object Store Event Notifications</span><span class="text-xs font-black px-3 py-1.5 rounded-xl bg-duoSurface border border-duoBorder text-[#1E293B] flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-brandRed"></span> AWS Lambda / Cloud Functions</span><span class="text-xs font-black px-3 py-1.5 rounded-xl bg-duoSurface border border-duoBorder text-[#1E293B] flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-brandRed"></span> Sharp Image Resizing</span><span class="text-xs font-black px-3 py-1.5 rounded-xl bg-duoSurface border border-duoBorder text-[#1E293B] flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-brandRed"></span> CloudFront CDN Caching</span></div>
+</div>
+</div>
+<!-- BELOW THE CARDS: REQUIREMENTS & ACCEPTANCE CRITERIA -->
+<div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+<!-- Requirements List -->
+<div class="bg-white p-6 rounded-3xl border-2 border-duoBorder space-y-4 shadow-sm">
+<div class="flex items-center justify-between border-b border-duoBorder pb-3">
+<div class="flex items-center gap-2">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="layers" class="lucide lucide-layers w-5 h-5 text-brandBlue"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"></path><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"></path><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"></path></svg>
+<h3 class="font-black text-lg text-[#1E293B]">Requirements</h3>
+</div>
+<span class="text-xs font-extrabold text-duoGraySub">Core specs</span>
+</div>
+<ul class="space-y-2.5 text-sm font-bold text-[#1E293B]" id="brief-requirements-list"><li class="flex items-start gap-2.5 p-2 rounded-xl hover:bg-duoSurface transition-colors">
+          <span class="w-5 h-5 rounded-full bg-blue-100 text-brandBlue font-black text-xs flex items-center justify-center shrink-0 mt-0.5">1</span>
+          <span class="text-sm font-bold text-[#1E293B] leading-snug">Storage trigger executing an asynchronous lambda on raw image upload</span>
+        </li><li class="flex items-start gap-2.5 p-2 rounded-xl hover:bg-duoSurface transition-colors">
+          <span class="w-5 h-5 rounded-full bg-blue-100 text-brandBlue font-black text-xs flex items-center justify-center shrink-0 mt-0.5">2</span>
+          <span class="text-sm font-bold text-[#1E293B] leading-snug">Generate responsive webp variants (thumbnail, tablet, desktop) in memory</span>
+        </li><li class="flex items-start gap-2.5 p-2 rounded-xl hover:bg-duoSurface transition-colors">
+          <span class="w-5 h-5 rounded-full bg-blue-100 text-brandBlue font-black text-xs flex items-center justify-center shrink-0 mt-0.5">3</span>
+          <span class="text-sm font-bold text-[#1E293B] leading-snug">Publish thumbnail URL to pub/sub topic for downstream database ingestion</span>
+        </li></ul>
+</div>
+<!-- Acceptance-Criteria Checklist -->
+<div class="bg-white p-6 rounded-3xl border-2 border-duoBorder space-y-4 shadow-sm">
+<div class="flex items-center justify-between border-b border-duoBorder pb-3">
+<div class="flex items-center gap-2">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="check-square" class="lucide lucide-check-square w-5 h-5 text-brandRed"><path d="M21 10.656V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12.344"></path><path d="m9 11 3 3L22 4"></path></svg>
+<h3 class="font-black text-lg text-[#1E293B]">Acceptance Checklist</h3>
+</div>
+<span class="text-xs font-black px-2 py-0.5 rounded-full bg-brandRed text-white shadow-xs" id="checklist-count">3/3 Done</span>
+</div>
+<div class="space-y-3 text-sm font-bold text-[#1E293B]" id="brief-checklist"><label class="flex items-start gap-3 p-3 rounded-2xl border-2 transition-all cursor-pointer bg-red-50/50 border-brandRed">
+          <input type="checkbox" onchange="toggleCriteria(0, this.checked)" checked="" class="w-5 h-5 mt-0.5 text-brandRed rounded-lg border-2 border-duoBorder focus:ring-brandRed cursor-pointer">
+          <span class="text-sm font-bold line-through text-duoGraySub leading-snug">Function execution memory capped at 256MB with &lt; 800ms duration per image</span>
+        </label><label class="flex items-start gap-3 p-3 rounded-2xl border-2 transition-all cursor-pointer bg-red-50/50 border-brandRed">
+          <input type="checkbox" onchange="toggleCriteria(1, this.checked)" checked="" class="w-5 h-5 mt-0.5 text-brandRed rounded-lg border-2 border-duoBorder focus:ring-brandRed cursor-pointer">
+          <span class="text-sm font-bold line-through text-duoGraySub leading-snug">Non-image uploads quarantined with alert logged</span>
+        </label><label class="flex items-start gap-3 p-3 rounded-2xl border-2 transition-all cursor-pointer bg-red-50/50 border-brandRed">
+          <input type="checkbox" onchange="toggleCriteria(2, this.checked)" checked="" class="w-5 h-5 mt-0.5 text-brandRed rounded-lg border-2 border-duoBorder focus:ring-brandRed cursor-pointer">
+          <span class="text-sm font-bold line-through text-duoGraySub leading-snug">Generated webp images demonstrate &gt;= 70% filesize reduction without visible degradation</span>
+        </label></div>
+</div>
+</div>
+<!-- REFLECTION TEXTAREA & SAVE PROGRESS -->
+<div class="bg-white p-6 rounded-3xl border-2 border-duoBorder space-y-3 shadow-sm">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="message-square" class="lucide lucide-message-square w-5 h-5 text-brandBlue"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+<h3 class="font-black text-lg text-[#1E293B]">Developer Reflection &amp; Takeaways</h3>
+</div>
+<span class="text-xs font-bold text-duoGraySub">Auto-saved to localStorage</span>
+</div>
+<textarea class="w-full p-4 rounded-2xl bg-duoSurface border-2 border-duoBorder focus:border-brandBlue focus:bg-white text-sm font-bold outline-none transition-all placeholder:text-gray-400" id="brief-reflection" placeholder="What was the trickiest part? What concepts clicked for you in this role challenge?" rows="3"></textarea>
+<div class="flex items-center justify-between pt-1">
+<span class="text-xs font-bold text-brandBlue flex items-center gap-1" id="save-status-msg">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="check" class="lucide lucide-check w-3.5 h-3.5"><path d="M20 6 9 17l-5-5"></path></svg> Progress saved locally
+            </span>
+<button class="btn-3d btn-3d-blue bg-brandBlue hover:bg-[#1D4ED8] text-white text-xs font-black py-2.5 px-4 rounded-xl flex items-center gap-1.5 shadow-rwb-blue" onclick="saveProjectProgress(true)">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="save" class="lucide lucide-save w-3.5 h-3.5"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"></path><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"></path><path d="M7 3v4a1 1 0 0 0 1 1h7"></path></svg> Save Reflection (+15 XP)
+            </button>
+</div>
+</div>
+</div>
+</section>
+<!-- ========================================== -->
+<!-- VIEW 3: MY PROGRESS SCREEN                 -->
+<!-- ========================================== -->
+<section class="hidden w-full flex-1" id="view-progress">
+<div class="max-w-5xl mx-auto space-y-6">
+<!-- Top Stats Banner -->
+<div class="bg-white p-6 rounded-3xl border-2 border-duoBorder shadow-sm">
+<div class="flex flex-col md:flex-row items-center justify-between gap-6">
+<div class="flex items-center gap-4">
+<div class="w-16 h-16 rounded-3xl bg-brandRedLight border-2 border-brandRed flex items-center justify-center text-3xl shadow-sm">
+                🦅
+              </div>
+<div>
+<h2 class="text-2xl font-black text-[#1E293B]">Software Polymath Journey</h2>
+<p class="text-sm font-bold text-duoGraySub">Mastering all 10 essential software roles step by step.</p>
+</div>
+</div>
+<!-- Gamified Stats Ribbons: Red / White / Blue styled -->
+<div class="flex items-center gap-3 w-full md:w-auto justify-around">
+<div class="text-center px-4 py-2 bg-duoSurface rounded-2xl border border-duoBorder">
+<span class="block text-2xl font-black text-brandRed">5 🔥</span>
+<span class="text-xs font-extrabold text-duoGraySub">Day Streak</span>
+</div>
+<div class="text-center px-4 py-2 bg-duoSurface rounded-2xl border border-duoBorder">
+<span class="block text-2xl font-black text-brandBlue" id="summary-xp">420 💎</span>
+<span class="text-xs font-extrabold text-duoGraySub">Total XP</span>
+</div>
+<div class="text-center px-4 py-2 bg-duoSurface rounded-2xl border border-duoBorder">
+<span class="block text-2xl font-black text-brandBlueDark" id="summary-completion">30%</span>
+<span class="text-xs font-extrabold text-duoGraySub">10 Roles Done</span>
+</div>
+</div>
+</div>
+<!-- Overall Progress Bar -->
+<div class="mt-6 pt-5 border-t border-duoBorder space-y-2">
+<div class="flex justify-between text-xs font-black">
+<span class="text-[#1E293B]">Overall Role Mastery</span>
+<span class="text-brandRed" id="overall-roles-done-text">3 of 10 Roles Completed</span>
+</div>
+<div class="w-full h-4 bg-duoSurface rounded-full border-2 border-duoBorder overflow-hidden p-0.5">
+<div class="h-full bg-gradient-to-r from-brandRed via-brandBlue to-brandBlueDark rounded-full transition-all duration-500" id="overall-progress-fill" style="width: 30%;"></div>
+</div>
+</div>
+</div>
+<!-- 10 Roles Progress Grid -->
+<div class="space-y-3">
+<div class="flex items-center justify-between">
+<h3 class="text-lg font-black text-[#1E293B]">All 10 Tech Roles Breakdown</h3>
+<button class="text-xs font-bold text-brandRed hover:underline" onclick="resetAllProgress()">Reset Demo Progress</button>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="roles-progress-list">
+<!-- Dynamically populated cards with progress bars and badges -->
+</div>
+</div>
+</div>
+</section>
+</main>
+<!-- CONFETTI / SOUND AUDIO ASSETS -->
+<audio id="audio-tick" preload="auto">
+<source src="https://assets.mixkit.co/active_storage/sfx/2571/2571-preview.mp3" type="audio/mpeg">
+</audio>
+<audio id="audio-fanfare" preload="auto">
+<source src="https://assets.mixkit.co/active_storage/sfx/1435/1435-preview.mp3" type="audio/mpeg">
+</audio>
+<!-- FOOTER -->
+<footer class="bg-white border-t-2 border-duoBorder py-6 px-4 mt-auto">
+<div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-bold text-duoGraySub">
+<div class="flex items-center gap-2">
+<span class="font-black text-[#1E293B]">Role Spinner</span> — Red, White &amp; Blue gamified practice engine.
+      </div>
+<div class="flex items-center gap-4">
+<span>MVP with Local Storage &amp; 60fps Arc Physics</span>
+<span>•</span>
+<button class="text-brandRed font-black hover:underline" onclick="triggerConfetti()">Celebrate ✨</button>
+</div>
+</div>
+</footer>
+<!-- ======================================================== -->
+<!-- JAVASCRIPT: DATA, ARC WHEEL MATHEMATICS & INTERACTIONS   -->
+<!-- ======================================================== -->
+<script>
+    // 10 TECH ROLES DATA WITH RED / WHITE / BLUE PALETTE HARMONY
+    const ROLES_DATA = [
+      {
+        id: 1,
+        role: "Front-end Engineer",
+        icon: "monitor",
+        color: "#2563EB", // Royal Blue
+        colorBg: "bg-blue-600",
+        badgeBg: "bg-blue-50 text-brandBlue border-blue-200",
+        title: "Offline-First Markdown Workspace",
+        difficulty: "medium",
+        case: "Field researchers working in low-connectivity areas need to document environmental findings with live preview and instant markdown formatting without losing a single keystroke during network outages.",
+        newMaterial: ["IndexedDB / Dexie.js", "Web Worker Syntax Parsing", "CSS Container Queries", "ARIA Live Regions"],
+        requirements: [
+          "Split-pane live markdown renderer with synchronized scroll offset",
+          "Automatic background saving to browser IndexedDB with conflict resolution",
+          "Export notes to clean HTML, raw Markdown, and formatted PDF bundle"
+        ],
+        acceptanceCriteria: [
+          "Editor maintains 60fps typing latency with documents > 5,000 words",
+          "Simulated network disconnection triggers offline banner and transparent local persistence",
+          "All toolbar actions operate flawlessly via keyboard shortcuts (Cmd/Ctrl + B, I, K)"
+        ],
+        status: "done",
+        reflection: "Learned how to leverage Web Workers to offload markdown-it AST parsing so typing never drops a single frame!"
+      },
+      {
+        id: 2,
+        role: "Back-end Engineer",
+        icon: "server",
+        color: "#EF4444", // Bold Red
+        colorBg: "bg-red-500",
+        badgeBg: "bg-red-50 text-red-600 border-red-200",
+        title: "High-Throughput Rate-Limiting Gateway",
+        difficulty: "hard",
+        case: "A ticketing platform experiences 100x traffic spikes during flash sales. Unauthenticated bots scrape API endpoints, starving real customers of checkout availability.",
+        newMaterial: ["Token Bucket / Leaky Bucket Algorithms", "Redis Lua Scripting", "Distributed Sliding Window", "Idempotency Keys"],
+        requirements: [
+          "Middleware intercepting inbound HTTP requests to apply tier-based limits",
+          "Sliding window algorithm supporting 5,000 requests/second per cluster node",
+          "Standardized headers: X-RateLimit-Limit, Remaining, and Retry-After"
+        ],
+        acceptanceCriteria: [
+          "Redis operations execute within <= 2ms P99 latency",
+          "Abusive IPs get HTTP 429 Too Many Requests with exponential backoff instructions",
+          "Unit test suite verifies atomic token depletion under simulated concurrent race conditions"
+        ],
+        status: "done",
+        reflection: "Implemented token-bucket in Lua to ensure single atomic trip to Redis."
+      },
+      {
+        id: 3,
+        role: "QA Engineer",
+        icon: "bug",
+        color: "#1D4ED8", // Cobalt Blue
+        colorBg: "bg-blue-700",
+        badgeBg: "bg-blue-50 text-blue-700 border-blue-200",
+        title: "End-to-End Visual Regression Suite",
+        difficulty: "medium",
+        case: "A banking web portal suffered silent layout shifts in Safari that obscured transfer authorization buttons. A comprehensive automated regression harness is needed before every release.",
+        newMaterial: ["Playwright Snapshot Testing", "Pixelmatch Diffing", "Flaky Test Quarantine", "Accessibility WCAG 2.1 AA Audits"],
+        requirements: [
+          "Automate headless browser checkout flow across Chromium, WebKit, and Firefox",
+          "Visual snapshot comparison with configurable mismatch threshold (< 0.2%)",
+          "Axe-core integration checking contrast and aria-roles automatically"
+        ],
+        acceptanceCriteria: [
+          "CI pipeline fails gracefully and outputs side-by-side visual diff images",
+          "Zero flaky test retries on stable network mocks",
+          "Clear HTML audit report generated with screenshots for every step"
+        ],
+        status: "in-progress",
+        reflection: "Configuring containerized browser fonts was essential to stop false-positive font diffs."
+      },
+      {
+        id: 4,
+        role: "DevOps Engineer",
+        icon: "infinity",
+        color: "#DC2626", // Deep Red
+        colorBg: "bg-red-600",
+        badgeBg: "bg-red-50 text-red-700 border-red-200",
+        title: "Zero-Downtime Blue/Green CI/CD Pipeline",
+        difficulty: "hard",
+        case: "Deployments currently require a 15-minute maintenance window at midnight. Management wants deployments to happen during business hours with instant rollback capability.",
+        newMaterial: ["Docker Multi-stage Builds", "GitHub Actions Reusable Workflows", "Nginx Dynamic Upstream", "Healthcheck Probes"],
+        requirements: [
+          "Automated pipeline building lightweight distroless container images",
+          "Blue/Green traffic swapping via reverse proxy when green healthcheck returns 200 OK",
+          "Automatic rollback trigger if HTTP 5xx error rate exceeds 1% over 60 seconds"
+        ],
+        acceptanceCriteria: [
+          "Docker image size reduced below 50MB",
+          "Zero dropped TCP connections during traffic cutover",
+          "Post-deploy verification smoke tests complete within 45 seconds"
+        ],
+        status: "todo",
+        reflection: ""
+      },
+      {
+        id: 5,
+        role: "Cloud Engineer",
+        icon: "cloud",
+        color: "#3B82F6", // Bright Sky Blue
+        colorBg: "bg-blue-500",
+        badgeBg: "bg-blue-50 text-blue-600 border-blue-200",
+        title: "Serverless Event-Driven Thumbnail Ingestion",
+        difficulty: "easy",
+        case: "An online marketplace userbase is uploading 4K camera photos directly to storage buckets, causing immense bandwidth costs and slowing mobile app catalog browsing.",
+        newMaterial: ["S3 / Object Store Event Notifications", "AWS Lambda / Cloud Functions", "Sharp Image Resizing", "CloudFront CDN Caching"],
+        requirements: [
+          "Storage trigger executing an asynchronous lambda on raw image upload",
+          "Generate responsive webp variants (thumbnail, tablet, desktop) in memory",
+          "Publish thumbnail URL to pub/sub topic for downstream database ingestion"
+        ],
+        acceptanceCriteria: [
+          "Function execution memory capped at 256MB with < 800ms duration per image",
+          "Non-image uploads quarantined with alert logged",
+          "Generated webp images demonstrate >= 70% filesize reduction without visible degradation"
+        ],
+        status: "done",
+        reflection: "WebP streaming resize directly to bucket cut our storage footprint drastically!"
+      },
+      {
+        id: 6,
+        role: "UI/UX Designer",
+        icon: "palette",
+        color: "#B91C1C", // Crimson Red
+        colorBg: "bg-red-700",
+        badgeBg: "bg-red-50 text-red-800 border-red-200",
+        title: "Gamified Habit Tracker Design System",
+        difficulty: "easy",
+        case: "Users abandon fitness habit trackers after 3 days due to dreary spreadsheet-like interfaces. The objective is to design a tactile, satisfying micro-interaction loop that makes daily tracking joyful.",
+        newMaterial: ["Design Tokens & Variable Typography", "Tactile 3D Shadows & Haptics", "Micro-interaction Keyframes", "WCAG AAA Color Contrast"],
+        requirements: [
+          "Figma component library with 3D button states (default, hover, active, disabled)",
+          "Streak flame animation states and confetti milestone celebration layouts",
+          "Interactive prototype tested with 5 users showing ease of single-tap completion"
+        ],
+        acceptanceCriteria: [
+          "Design system components pass 4.5:1 text contrast and 3:1 graphical boundary contrast",
+          "Design system token documentation exported to Tailwind config format",
+          "Interactive Figma prototype achieves 100% task completion in usability testing"
+        ],
+        status: "in-progress",
+        reflection: "Adding 4px darker bottom borders with translateY gives tactile satisfaction!"
+      },
+      {
+        id: 7,
+        role: "Cybersecurity",
+        icon: "shield-check",
+        color: "#1E3A8A", // Navy Blue
+        colorBg: "bg-blue-900",
+        badgeBg: "bg-blue-50 text-blue-900 border-blue-200",
+        title: "OAuth2 & JWT Security Hardening Audit",
+        difficulty: "hard",
+        case: "A fintech startup discovered authentication tokens stored in insecure localStorage vulnerable to XSS exfiltration. Re-architect authentication security to enterprise standards.",
+        newMaterial: ["HTTP-Only Secure SameSite Cookies", "PKCE OAuth Flow", "Cryptographic Nonces", "Content Security Policy (CSP)"],
+        requirements: [
+          "Replace localStorage token storage with HttpOnly SameSite=Strict cookies",
+          "Implement Proof Key for Code Exchange (PKCE) for single-page client auth",
+          "Configure strict CSP headers disallowing inline scripts and unauthorized domains"
+        ],
+        acceptanceCriteria: [
+          "XSS injection vectors fail to access or read session refresh tokens",
+          "Auth flow prevents CSRF attack payloads through state nonces",
+          "Qualys SSL Labs / Mozilla Observatory audit grade A+ achieved"
+        ],
+        status: "todo",
+        reflection: ""
+      },
+      {
+        id: 8,
+        role: "Data Science & Analysis",
+        icon: "bar-chart-3",
+        color: "#EF4444", // Red Accent
+        colorBg: "bg-red-500",
+        badgeBg: "bg-red-50 text-red-600 border-red-200",
+        title: "Customer Churn Prediction & Cohort Analysis",
+        difficulty: "medium",
+        case: "A SaaS subscription product is experiencing quiet subscriber cancellations after month 2. Leadership needs an explanatory statistical model to detect at-risk accounts 14 days before churn.",
+        newMaterial: ["Pandas / Polars Data Wrangling", "Survival Analysis & Kaplan-Meier", "Feature Importance with SHAP", "Interactive Streamlit Dashboards"],
+        requirements: [
+          "Clean raw event stream and aggregate user engagement features over rolling 7-day windows",
+          "Train gradient boosted classifier and explain top 5 negative engagement indicators",
+          "Interactive cohort retention heatmap with date-range filters"
+        ],
+        acceptanceCriteria: [
+          "Classifier reaches >= 0.82 ROC-AUC on holdout validation data",
+          "SHAP feature importance graph highlights actionable warning triggers (e.g. drop in dashboard logins)",
+          "Data pipeline runs end-to-end reproducibility script via Docker"
+        ],
+        status: "todo",
+        reflection: ""
+      },
+      {
+        id: 9,
+        role: "ML Engineer",
+        icon: "cpu",
+        color: "#1E40AF", // Strong Royal Blue
+        colorBg: "bg-blue-800",
+        badgeBg: "bg-blue-50 text-blue-800 border-blue-200",
+        title: "Real-time Edge Semantic Search Engine",
+        difficulty: "hard",
+        case: "E-commerce shoppers struggle with keyword typos. Standard SQL LIKE matches fail to return relevant merchandise. Build an embedded vector search engine that understands customer semantics.",
+        newMaterial: ["ONNX Runtime Web", "MiniLM Embeddings in WebAssembly", "HNSW Approximate Nearest Neighbors", "Cosine Distance Math"],
+        requirements: [
+          "Quantize embedding model to run client-side in browser WebAssembly without server calls",
+          "Index 5,000 product catalog vectors in memory using HNSW graph",
+          "Sub-50ms search query response displaying semantically closest products"
+        ],
+        acceptanceCriteria: [
+          "Typo queries like 'rain protection coat' successfully retrieve 'waterproof trench jackets'",
+          "Memory footprint inside browser tab remains under 120MB",
+          "Zero telemetry leaks to third-party endpoints for user query privacy"
+        ],
+        status: "todo",
+        reflection: ""
+      },
+      {
+        id: 10,
+        role: "AI Engineer",
+        icon: "sparkles",
+        color: "#DC2626", // Bold Red
+        colorBg: "bg-red-600",
+        badgeBg: "bg-red-50 text-red-600 border-red-200",
+        title: "RAG Code-Assistant with AST Context Injection",
+        difficulty: "hard",
+        case: "Engineers want an AI assistant that understands their internal proprietary SDKs and patterns without hallucinating outdated APIs or leaking confidential code repos.",
+        newMaterial: ["Tree-sitter AST Chunking", "Hybrid Vector + BM25 Lexical RAG", "Streaming LLM Tokens", "Guardrails & Hallucination Evals"],
+        requirements: [
+          "Parse code repositories into semantic syntax chunks using Tree-sitter AST nodes",
+          "Retrieve top-k relevant function signatures and pass into system context prompt",
+          "Stream model completion tokens with syntax-highlighted code blocks and citation sources"
+        ],
+        acceptanceCriteria: [
+          "RAG precision evaluation scores >= 90% grounded factual citations on custom SDK tests",
+          "Streaming time-to-first-token (TTFT) < 400ms",
+          "Automated guardrails prevent prompt injection from malicious comments in code files"
+        ],
+        status: "todo",
+        reflection: ""
+      }
+    ];
+
+    // APPLICATION STATE
+    let appState = {
+      roles: ROLES_DATA,
+      selectedIndex: 0,
+      streak: 5,
+      xp: 420,
+      audioEnabled: true,
+      spinMode: 'random'
+    };
+
+    function loadSavedState() {
+      try {
+        const saved = localStorage.getItem('role_spinner_state_rwb');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed && Array.isArray(parsed.roles)) {
+            parsed.roles.forEach(savedRole => {
+              const r = appState.roles.find(x => x.id === savedRole.id);
+              if (r) {
+                r.status = savedRole.status;
+                r.reflection = savedRole.reflection || "";
+                if (savedRole.criteriaDone) r.criteriaDone = savedRole.criteriaDone;
+              }
+            });
+            if (parsed.streak !== undefined) appState.streak = parsed.streak;
+            if (parsed.xp !== undefined) appState.xp = parsed.xp;
+            if (parsed.selectedIndex !== undefined) appState.selectedIndex = parsed.selectedIndex;
+          }
+        }
+      } catch (e) {
+        console.warn("Could not read localStorage:", e);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem('role_spinner_state_rwb', JSON.stringify({
+          roles: appState.roles,
+          streak: appState.streak,
+          xp: appState.xp,
+          selectedIndex: appState.selectedIndex
+        }));
+      } catch (e) {
+        console.warn("Could not write localStorage:", e);
+      }
+      updateGamifiedHeader();
+    }
+
+    // ========================================================
+    // CURVED ARC VERTICAL WHEEL PICKER ENGINE
+    // ========================================================
+    let wheelOffset = 0;
+    let targetOffset = 0;
+    let isDragging = false;
+    let dragStartY = 0;
+    let dragStartOffset = 0;
+    let isSpinning = false;
+    let lastTickIndex = 0;
+
+    const ARC_RADIUS = 340; 
+    const ARC_CENTER_X = 140;
+    const ARC_CENTER_Y = 260;
+    const ANGLE_SPACING = 24 * (Math.PI / 180);
+
+    function initWheel() {
+      wheelOffset = appState.selectedIndex;
+      targetOffset = appState.selectedIndex;
+      renderWheel();
+
+      const stage = document.getElementById('arc-stage');
+
+      stage.addEventListener('mousedown', (e) => {
+        if (isSpinning) return;
+        isDragging = true;
+        dragStartY = e.clientY;
+        dragStartOffset = wheelOffset;
+        document.body.style.cursor = 'grabbing';
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!isDragging) return;
+        const deltaY = e.clientY - dragStartY;
+        wheelOffset = dragStartOffset - (deltaY / 70);
+        checkHapticTick(wheelOffset);
+        renderWheel();
+      });
+
+      window.addEventListener('mouseup', () => {
+        if (!isDragging) return;
+        isDragging = false;
+        document.body.style.cursor = 'default';
+        snapToClosest();
+      });
+
+      stage.addEventListener('touchstart', (e) => {
+        if (isSpinning) return;
+        isDragging = true;
+        dragStartY = e.touches[0].clientY;
+        dragStartOffset = wheelOffset;
+      }, { passive: true });
+
+      window.addEventListener('touchmove', (e) => {
+        if (!isDragging) return;
+        const deltaY = e.touches[0].clientY - dragStartY;
+        wheelOffset = dragStartOffset - (deltaY / 70);
+        checkHapticTick(wheelOffset);
+        renderWheel();
+      }, { passive: true });
+
+      window.addEventListener('touchend', () => {
+        if (!isDragging) return;
+        isDragging = false;
+        snapToClosest();
+      });
+
+      stage.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        if (isSpinning) return;
+        targetOffset += e.deltaY > 0 ? 1 : -1;
+        animateToTarget();
+      }, { passive: false });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
+        if (e.code === 'Space') {
+          e.preventDefault();
+          triggerSpin();
+        } else if (e.code === 'ArrowDown') {
+          e.preventDefault();
+          stepWheel(1);
+        } else if (e.code === 'ArrowUp') {
+          e.preventDefault();
+          stepWheel(-1);
+        }
+      });
+    }
+
+    function checkHapticTick(currentOffset) {
+      const nearest = Math.round(currentOffset);
+      if (nearest !== lastTickIndex) {
+        lastTickIndex = nearest;
+        playTickSound();
+      }
+    }
+
+    function snapToClosest() {
+      targetOffset = Math.round(wheelOffset);
+      animateToTarget();
+    }
+
+    function stepWheel(direction) {
+      if (isSpinning) return;
+      targetOffset = Math.round(wheelOffset) + direction;
+      animateToTarget();
+    }
+
+    function animateToTarget() {
+      const step = () => {
+        const diff = targetOffset - wheelOffset;
+        if (Math.abs(diff) < 0.005) {
+          wheelOffset = targetOffset;
+          appState.selectedIndex = ((Math.round(wheelOffset) % 10) + 10) % 10;
+          renderWheel();
+          updateQuickCard();
+          saveState();
+          return;
+        }
+        wheelOffset += diff * 0.22;
+        checkHapticTick(wheelOffset);
+        renderWheel();
+        requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    }
+
+    function renderWheel() {
+      const stage = document.getElementById('arc-stage');
+      if (!stage) return;
+      stage.innerHTML = '';
+
+      const total = ROLES_DATA.length;
+      const centerIndex = Math.round(wheelOffset);
+
+      for (let i = centerIndex - 4; i <= centerIndex + 4; i++) {
+        const roleIndex = ((i % total) + total) % total;
+        const role = ROLES_DATA[roleIndex];
+        const distFromCenter = i - wheelOffset;
+
+        const angle = distFromCenter * ANGLE_SPACING;
+        const x = ARC_CENTER_X + Math.cos(angle) * ARC_RADIUS;
+        const y = ARC_CENTER_Y + Math.sin(angle) * ARC_RADIUS;
+
+        const degRotation = angle * (180 / Math.PI) * 0.75;
+        const absDist = Math.abs(distFromCenter);
+        const scale = Math.max(0.65, 1.15 - (absDist * 0.16));
+        const opacity = Math.max(0.12, 1 - (absDist * 0.28));
+        const isSelected = absDist < 0.45;
+
+        const itemEl = document.createElement('div');
+        itemEl.className = 'absolute flex items-center gap-3 transition-opacity duration-75 pointer-events-auto';
+        itemEl.style.transform = `translate(${x}px, ${y}px) translate(-100%, -50%) scale(${scale})`;
+        itemEl.style.opacity = opacity;
+        itemEl.style.zIndex = isSelected ? 30 : Math.round(20 - absDist);
+
+        itemEl.onclick = () => {
+          if (!isSelected && !isSpinning) {
+            targetOffset = i;
+            animateToTarget();
+          }
+        };
+
+        if (isSelected) {
+          // Vibrant Red & Royal Blue Selected State with crisp white card
+          itemEl.innerHTML = `
+            <div class="bg-white border-2 border-brandRed px-4 py-2 rounded-2xl shadow-md flex items-center gap-2 transform" style="transform: rotate(${degRotation}deg)">
+              <span class="w-2.5 h-2.5 rounded-full bg-brandRed"></span>
+              <span class="text-sm font-black text-[#1E293B] tracking-tight whitespace-nowrap">${role.role}</span>
+            </div>
+            <div class="w-14 h-14 rounded-2xl bg-brandRedLight border-2 border-brandRed flex items-center justify-center text-brandRed shadow-md transform hover:scale-105 transition-transform">
+              <i data-lucide="${role.icon}" class="w-7 h-7" style="stroke-width: 2.5;"></i>
+            </div>
+          `;
+        } else {
+          // Squircle pill (clean subtle surface) with role colored line icon
+          itemEl.innerHTML = `
+            <div class="text-xs font-black text-duoGraySub whitespace-nowrap select-none transition-transform" style="transform: rotate(${degRotation}deg)">
+              ${role.role}
+            </div>
+            <div class="w-11 h-11 rounded-2xl bg-white border-2 border-duoBorder flex items-center justify-center shadow-xs transition-transform hover:border-blue-300" style="color: ${role.color};">
+              <i data-lucide="${role.icon}" class="w-5 h-5" style="stroke-width: 2.2;"></i>
+            </div>
+          `;
+        }
+
+        stage.appendChild(itemEl);
+      }
+
+      lucide.createIcons();
+    }
+
+    // ========================================================
+    // SPIN WHEEL ANIMATION & LOGIC
+    // ========================================================
+    function triggerSpin() {
+      if (isSpinning) return;
+      isSpinning = true;
+
+      const spinBtn = document.getElementById('btn-spin-main');
+      if (spinBtn) {
+        spinBtn.classList.add('opacity-75', 'cursor-not-allowed');
+      }
+
+      let targetRoleIndex;
+      if (appState.spinMode === 'guided') {
+        const incomplete = ROLES_DATA.filter(r => r.status !== 'done');
+        if (incomplete.length > 0) {
+          const picked = incomplete[Math.floor(Math.random() * incomplete.length)];
+          targetRoleIndex = ROLES_DATA.findIndex(r => r.id === picked.id);
+        } else {
+          targetRoleIndex = Math.floor(Math.random() * ROLES_DATA.length);
+        }
+      } else {
+        let next;
+        do {
+          next = Math.floor(Math.random() * ROLES_DATA.length);
+        } while (next === appState.selectedIndex && ROLES_DATA.length > 1);
+        targetRoleIndex = next;
+      }
+
+      const currentMod = ((Math.round(wheelOffset) % 10) + 10) % 10;
+      let forwardSteps = (targetRoleIndex - currentMod + 10) % 10;
+      if (forwardSteps < 4) forwardSteps += 10;
+      const totalSteps = 20 + forwardSteps;
+
+      const startOffset = wheelOffset;
+      const endOffset = Math.round(wheelOffset) + totalSteps;
+      const duration = 2800;
+      const startTime = performance.now();
+
+      function spinStep(now) {
+        const elapsed = now - startTime;
+        const progress = Math.min(1, elapsed / duration);
+        const easeOut = 1 - Math.pow(1 - progress, 3.5);
+        wheelOffset = startOffset + (endOffset - startOffset) * easeOut;
+
+        checkHapticTick(wheelOffset);
+        renderWheel();
+
+        if (progress < 1) {
+          requestAnimationFrame(spinStep);
+        } else {
+          wheelOffset = endOffset;
+          targetOffset = endOffset;
+          appState.selectedIndex = targetRoleIndex;
+          isSpinning = false;
+          if (spinBtn) spinBtn.classList.remove('opacity-75', 'cursor-not-allowed');
+          renderWheel();
+          updateQuickCard();
+          saveState();
+          
+          playFanfareSound();
+          triggerConfetti(0.4);
+
+          const briefDot = document.getElementById('brief-badge-dot');
+          if (briefDot) briefDot.classList.remove('hidden');
+        }
+      }
+
+      requestAnimationFrame(spinStep);
+    }
+
+    function triggerSpinAndShow() {
+      triggerSpin();
+      setTimeout(() => {
+        switchTab('spinner');
+      }, 100);
+    }
+
+    function setSpinMode(mode) {
+      appState.spinMode = mode;
+      const randomBtn = document.getElementById('mode-random');
+      const guidedBtn = document.getElementById('mode-guided');
+
+      if (mode === 'random') {
+        randomBtn.className = "flex-1 py-2.5 px-4 rounded-xl font-extrabold text-sm flex items-center justify-center gap-2 transition-all bg-brandBlue text-white shadow-rwb-blue";
+        guidedBtn.className = "flex-1 py-2.5 px-4 rounded-xl font-extrabold text-sm flex items-center justify-center gap-2 transition-all text-duoGraySub hover:bg-duoSurface";
+      } else {
+        guidedBtn.className = "flex-1 py-2.5 px-4 rounded-xl font-extrabold text-sm flex items-center justify-center gap-2 transition-all bg-brandBlue text-white shadow-rwb-blue";
+        randomBtn.className = "flex-1 py-2.5 px-4 rounded-xl font-extrabold text-sm flex items-center justify-center gap-2 transition-all text-duoGraySub hover:bg-duoSurface";
+      }
+    }
+
+    function updateQuickCard() {
+      const role = ROLES_DATA[appState.selectedIndex];
+      if (!role) return;
+
+      const titleEl = document.getElementById('quick-role-title');
+      const iconEl = document.getElementById('quick-role-icon');
+      const iconBox = document.getElementById('quick-role-icon-box');
+      const diffEl = document.getElementById('quick-role-diff');
+
+      if (titleEl) titleEl.textContent = role.role;
+      if (iconEl) iconEl.setAttribute('data-lucide', role.icon);
+      if (iconBox) iconBox.style.backgroundColor = role.color;
+      if (diffEl) {
+        diffEl.textContent = role.difficulty.toUpperCase();
+        if (role.difficulty === 'easy') {
+          diffEl.className = "text-xs font-black px-3 py-1 bg-blue-50 text-brandBlue border border-blue-200 rounded-full";
+        } else if (role.difficulty === 'medium') {
+          diffEl.className = "text-xs font-black px-3 py-1 bg-blue-100 text-brandBlueDark border border-blue-300 rounded-full";
+        } else {
+          diffEl.className = "text-xs font-black px-3 py-1 bg-red-50 text-brandRed border border-red-200 rounded-full";
+        }
+      }
+      lucide.createIcons();
+    }
+
+    // ========================================================
+    // VIEW SWITCHING (Tabs: Spinner, Brief, Progress)
+    // ========================================================
+    function switchTab(tabId) {
+      const views = ['spinner', 'brief', 'progress'];
+      views.forEach(v => {
+        const el = document.getElementById(`view-${v}`);
+        const navBtn = document.getElementById(`nav-btn-${v}`);
+        const mobBtn = document.getElementById(`mob-nav-${v}`);
+        if (el) el.classList.add('hidden');
+        if (navBtn) {
+          navBtn.className = "flex items-center gap-2 px-5 py-2 rounded-xl font-extrabold text-sm transition-all text-duoGraySub hover:text-[#1E293B]";
+        }
+        if (mobBtn) {
+          mobBtn.className = "py-1 px-3 text-duoGraySub flex items-center gap-1";
+        }
+      });
+
+      const targetView = document.getElementById(`view-${tabId}`);
+      const targetNav = document.getElementById(`nav-btn-${tabId}`);
+      const targetMob = document.getElementById(`mob-nav-${tabId}`);
+
+      if (targetView) targetView.classList.remove('hidden');
+      if (targetNav) {
+        targetNav.className = "flex items-center gap-2 px-5 py-2 rounded-xl font-extrabold text-sm transition-all bg-white text-brandRed shadow-sm border border-duoBorder";
+      }
+      if (targetMob) {
+        targetMob.className = "py-1 px-3 text-brandRed border-b-2 border-brandRed flex items-center gap-1";
+      }
+
+      if (tabId === 'spinner') {
+        renderWheel();
+      } else if (tabId === 'brief') {
+        renderProjectBrief();
+      } else if (tabId === 'progress') {
+        renderProgressScreen();
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function goToSelectedBrief() {
+      switchTab('brief');
+    }
+
+    // ========================================================
+    // PROJECT BRIEF RENDERING & INTERACTION
+    // ========================================================
+    function renderProjectBrief() {
+      const role = ROLES_DATA[appState.selectedIndex];
+      if (!role) return;
+
+      const briefDot = document.getElementById('brief-badge-dot');
+      if (briefDot) briefDot.classList.add('hidden');
+
+      document.getElementById('brief-header-title').textContent = `${role.role} Practice Brief`;
+      updateStatusBadgeInBrief(role.status);
+
+      // Card 1: Role
+      document.getElementById('card-role-name').textContent = role.role;
+      document.getElementById('card-role-icon').style.backgroundColor = role.color;
+      document.getElementById('card-role-icon').innerHTML = `<i data-lucide="${role.icon}" class="w-5 h-5"></i>`;
+      document.getElementById('card-role-tag').textContent = `ROLE #0${role.id}`;
+
+      // Card 2: Project
+      document.getElementById('card-proj-title').textContent = role.title;
+      const diffBadge = document.getElementById('card-proj-diff');
+      diffBadge.textContent = `${role.difficulty.toUpperCase()} DIFFICULTY`;
+      if (role.difficulty === 'easy') {
+        diffBadge.className = "text-xs font-black px-2.5 py-0.5 rounded-full bg-blue-50 text-brandBlue border border-blue-200";
+      } else if (role.difficulty === 'medium') {
+        diffBadge.className = "text-xs font-black px-2.5 py-0.5 rounded-full bg-blue-100 text-brandBlueDark border border-blue-300";
+      } else {
+        diffBadge.className = "text-xs font-black px-2.5 py-0.5 rounded-full bg-red-100 text-brandRedDark border border-red-200";
+      }
+
+      // Card 3: Case
+      document.getElementById('card-case-text').textContent = role.case;
+
+      // Card 4: New Material Tags
+      const materialList = document.getElementById('card-material-list');
+      materialList.innerHTML = '';
+      role.newMaterial.forEach(mat => {
+        const badge = document.createElement('span');
+        badge.className = "text-xs font-black px-3 py-1.5 rounded-xl bg-duoSurface border border-duoBorder text-[#1E293B] flex items-center gap-1.5";
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-brandRed"></span> ${mat}`;
+        materialList.appendChild(badge);
+      });
+
+      // Requirements
+      const reqList = document.getElementById('brief-requirements-list');
+      reqList.innerHTML = '';
+      role.requirements.forEach((req, idx) => {
+        const li = document.createElement('li');
+        li.className = "flex items-start gap-2.5 p-2 rounded-xl hover:bg-duoSurface transition-colors";
+        li.innerHTML = `
+          <span class="w-5 h-5 rounded-full bg-blue-100 text-brandBlue font-black text-xs flex items-center justify-center shrink-0 mt-0.5">${idx + 1}</span>
+          <span class="text-sm font-bold text-[#1E293B] leading-snug">${req}</span>
+        `;
+        reqList.appendChild(li);
+      });
+
+      // Acceptance Criteria Checklist
+      const checkList = document.getElementById('brief-checklist');
+      checkList.innerHTML = '';
+      if (!role.criteriaDone) {
+        role.criteriaDone = [role.status === 'done', role.status === 'done', role.status === 'done'];
+      }
+
+      role.acceptanceCriteria.forEach((crit, idx) => {
+        const isChecked = !!role.criteriaDone[idx];
+        const row = document.createElement('label');
+        row.className = `flex items-start gap-3 p-3 rounded-2xl border-2 transition-all cursor-pointer ${isChecked ? 'bg-red-50/50 border-brandRed' : 'bg-white border-duoBorder hover:border-gray-300'}`;
+        row.innerHTML = `
+          <input type="checkbox" onchange="toggleCriteria(${idx}, this.checked)" ${isChecked ? 'checked' : ''} class="w-5 h-5 mt-0.5 text-brandRed rounded-lg border-2 border-duoBorder focus:ring-brandRed cursor-pointer">
+          <span class="text-sm font-bold ${isChecked ? 'line-through text-duoGraySub' : 'text-[#1E293B]'} leading-snug">${crit}</span>
+        `;
+        checkList.appendChild(row);
+      });
+
+      updateChecklistBadge();
+
+      // Reflection Textarea
+      const refArea = document.getElementById('brief-reflection');
+      refArea.value = role.reflection || '';
+
+      lucide.createIcons();
+    }
+
+    function toggleCriteria(index, isChecked) {
+      const role = ROLES_DATA[appState.selectedIndex];
+      if (!role) return;
+      if (!role.criteriaDone) role.criteriaDone = [false, false, false];
+      role.criteriaDone[index] = isChecked;
+
+      const allDone = role.criteriaDone.every(Boolean);
+      if (allDone && role.status !== 'done') {
+        setProjectStatus('done');
+      }
+
+      updateChecklistBadge();
+      saveState();
+      playTickSound();
+    }
+
+    function updateChecklistBadge() {
+      const role = ROLES_DATA[appState.selectedIndex];
+      if (!role || !role.criteriaDone) return;
+      const count = role.criteriaDone.filter(Boolean).length;
+      const badge = document.getElementById('checklist-count');
+      if (badge) {
+        badge.textContent = `${count}/${role.criteriaDone.length} Done`;
+        badge.className = count === role.criteriaDone.length 
+          ? "text-xs font-black px-2 py-0.5 rounded-full bg-brandRed text-white shadow-xs"
+          : "text-xs font-black px-2 py-0.5 rounded-full bg-brandRedLight text-brandRedDark border border-red-200";
+      }
+    }
+
+    function cycleProjectStatus() {
+      const role = ROLES_DATA[appState.selectedIndex];
+      if (!role) return;
+
+      const order = ['todo', 'in-progress', 'done'];
+      const nextIndex = (order.indexOf(role.status) + 1) % order.length;
+      setProjectStatus(order[nextIndex]);
+    }
+
+    function setProjectStatus(newStatus) {
+      const role = ROLES_DATA[appState.selectedIndex];
+      if (!role) return;
+
+      const prevStatus = role.status;
+      role.status = newStatus;
+
+      if (newStatus === 'done' && prevStatus !== 'done') {
+        appState.xp += 50;
+        triggerConfetti(0.8);
+        playFanfareSound();
+        if (role.criteriaDone) {
+          role.criteriaDone = [true, true, true];
+        }
+      } else if (newStatus === 'in-progress' && prevStatus === 'todo') {
+        appState.xp += 10;
+        playTickSound();
+      }
+
+      updateStatusBadgeInBrief(newStatus);
+      updateChecklistBadge();
+      saveState();
+    }
+
+    function updateStatusBadgeInBrief(status) {
+      const pill = document.getElementById('brief-status-pill');
+      const btn = document.getElementById('brief-status-btn');
+      const btnText = document.getElementById('brief-status-btn-text');
+
+      if (status === 'todo') {
+        pill.textContent = "To Do";
+        pill.className = "text-xs font-black px-2.5 py-0.5 rounded-full bg-gray-100 text-duoGraySub";
+        btnText.textContent = "Start Project";
+        btn.className = "btn-3d btn-3d-red bg-brandRed hover:bg-[#E03838] text-white font-black text-sm py-2.5 px-5 rounded-xl flex items-center gap-2 shadow-rwb-red";
+      } else if (status === 'in-progress') {
+        pill.textContent = "In Progress";
+        pill.className = "text-xs font-black px-2.5 py-0.5 rounded-full bg-blue-100 text-brandBlueDark border border-blue-200";
+        btnText.textContent = "Mark Completed";
+        btn.className = "btn-3d btn-3d-blue bg-brandBlue hover:bg-[#1D4ED8] text-white font-black text-sm py-2.5 px-5 rounded-xl flex items-center gap-2 shadow-rwb-blue";
+      } else {
+        pill.textContent = "Completed 🎉";
+        pill.className = "text-xs font-black px-2.5 py-0.5 rounded-full bg-brandRedLight text-brandRedDark border border-red-200";
+        btnText.textContent = "Reopen Project";
+        btn.className = "btn-3d btn-3d-white bg-white hover:bg-duoSurface text-[#1E293B] font-extrabold text-sm py-2.5 px-5 rounded-xl border-2 border-duoBorder flex items-center gap-2";
+      }
+    }
+
+    function saveProjectProgress(fromBtn = false) {
+      const role = ROLES_DATA[appState.selectedIndex];
+      if (!role) return;
+
+      const refText = document.getElementById('brief-reflection').value;
+      const hadNoReflection = !role.reflection;
+      role.reflection = refText;
+
+      if (fromBtn && hadNoReflection && refText.trim().length > 5) {
+        appState.xp += 15;
+        triggerConfetti(0.3);
+      }
+
+      saveState();
+
+      const msg = document.getElementById('save-status-msg');
+      if (msg) {
+        msg.classList.remove('opacity-0');
+        setTimeout(() => msg.classList.add('opacity-0'), 2500);
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const refArea = document.getElementById('brief-reflection');
+      if (refArea) {
+        refArea.addEventListener('input', () => {
+          const role = ROLES_DATA[appState.selectedIndex];
+          if (role) role.reflection = refArea.value;
+          saveState();
+        });
+      }
+    });
+
+    // ========================================================
+    // MY PROGRESS DASHBOARD
+    // ========================================================
+    function renderProgressScreen() {
+      const completedCount = ROLES_DATA.filter(r => r.status === 'done').length;
+      const inProgCount = ROLES_DATA.filter(r => r.status === 'in-progress').length;
+      const pct = Math.round((completedCount / ROLES_DATA.length) * 100);
+
+      document.getElementById('summary-xp').textContent = `${appState.xp} 💎`;
+      document.getElementById('summary-completion').textContent = `${pct}%`;
+      document.getElementById('overall-roles-done-text').textContent = `${completedCount} of 10 Roles Completed`;
+      document.getElementById('overall-progress-fill').style.width = `${pct}%`;
+
+      const listContainer = document.getElementById('roles-progress-list');
+      listContainer.innerHTML = '';
+
+      ROLES_DATA.forEach((role, idx) => {
+        const isDone = role.status === 'done';
+        const isInProgress = role.status === 'in-progress';
+        const card = document.createElement('div');
+        card.className = "duo-card bg-white p-5 flex flex-col justify-between space-y-4 shadow-sm";
+
+        let statusBadge = `<span class="text-xs font-black px-2.5 py-1 rounded-full bg-gray-100 text-duoGraySub">Todo</span>`;
+        if (isDone) {
+          statusBadge = `<span class="text-xs font-black px-2.5 py-1 rounded-full bg-red-100 text-brandRedDark border border-red-200 flex items-center gap-1">✓ Done (+50 XP)</span>`;
+        } else if (isInProgress) {
+          statusBadge = `<span class="text-xs font-black px-2.5 py-1 rounded-full bg-blue-100 text-brandBlueDark border border-blue-200 flex items-center gap-1">⚡ In Progress</span>`;
+        }
+
+        const criteriaChecked = role.criteriaDone ? role.criteriaDone.filter(Boolean).length : (isDone ? 3 : 0);
+
+        card.innerHTML = `
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-2xl flex items-center justify-center text-white shadow-xs border border-white/20" style="background-color: ${role.color};">
+                  <i data-lucide="${role.icon}" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <h4 class="font-black text-base text-[#1E293B]">${role.role}</h4>
+                  <p class="text-xs font-bold text-duoGraySub">${role.title}</p>
+                </div>
+              </div>
+              ${statusBadge}
+            </div>
+
+            <!-- Role mini progress bar -->
+            <div class="w-full h-2.5 bg-duoSurface rounded-full border border-duoBorder overflow-hidden mt-3">
+              <div class="h-full rounded-full transition-all duration-300" style="width: ${(criteriaChecked / 3) * 100}%; background-color: ${role.color};"></div>
+            </div>
+            <div class="flex justify-between text-[11px] font-bold text-duoGraySub mt-1">
+              <span>Criteria: ${criteriaChecked}/3 completed</span>
+              <span class="capitalize">${role.difficulty} tier</span>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between pt-2 border-t border-duoBorder">
+            <span class="text-xs font-bold text-duoGraySub">
+              ${role.reflection ? '📝 Reflection written' : 'No notes yet'}
+            </span>
+            <button onclick="selectAndOpenBrief(${idx})" class="btn-3d btn-3d-white bg-white hover:bg-duoSurface text-xs font-black text-brandBlue py-1.5 px-3 rounded-xl border border-duoBorder flex items-center gap-1">
+              Open Brief <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        `;
+
+        listContainer.appendChild(card);
+      });
+
+      lucide.createIcons();
+    }
+
+    function selectAndOpenBrief(index) {
+      appState.selectedIndex = index;
+      wheelOffset = index;
+      targetOffset = index;
+      saveState();
+      switchTab('brief');
+    }
+
+    function resetAllProgress() {
+      if (!confirm("Reset all project statuses, XP, and notes for demo?")) return;
+      localStorage.removeItem('role_spinner_state_rwb');
+      ROLES_DATA.forEach(r => {
+        r.status = 'todo';
+        r.reflection = '';
+        r.criteriaDone = [false, false, false];
+      });
+      appState.xp = 0;
+      appState.streak = 1;
+      saveState();
+      renderProgressScreen();
+      updateGamifiedHeader();
+    }
+
+    function updateGamifiedHeader() {
+      const completedCount = ROLES_DATA.filter(r => r.status === 'done').length;
+      document.getElementById('stat-completed').textContent = completedCount;
+      document.getElementById('stat-xp').textContent = appState.xp;
+      document.getElementById('stat-streak').textContent = appState.streak;
+    }
+
+    // ========================================================
+    // SOUND & AUDIO CONTROLS
+    // ========================================================
+    function toggleAudio() {
+      appState.audioEnabled = !appState.audioEnabled;
+      const icon = document.getElementById('sound-icon');
+      if (appState.audioEnabled) {
+        icon.setAttribute('data-lucide', 'volume-2');
+      } else {
+        icon.setAttribute('data-lucide', 'volume-x');
+      }
+      lucide.createIcons();
+    }
+
+    function playTickSound() {
+      if (!appState.audioEnabled) return;
+      try {
+        const audio = document.getElementById('audio-tick');
+        if (audio) {
+          audio.currentTime = 0;
+          audio.volume = 0.25;
+          audio.play().catch(() => {});
+        }
+      } catch (e) {}
+    }
+
+    function playFanfareSound() {
+      if (!appState.audioEnabled) return;
+      try {
+        const audio = document.getElementById('audio-fanfare');
+        if (audio) {
+          audio.currentTime = 0;
+          audio.volume = 0.45;
+          audio.play().catch(() => {});
+        }
+      } catch (e) {}
+    }
+
+    function triggerConfetti(intensity = 0.5) {
+      if (typeof confetti !== 'undefined') {
+        confetti({
+          particleCount: Math.round(50 * intensity),
+          spread: 70,
+          origin: { y: 0.6 },
+          colors: ['#EF4444', '#2563EB', '#FFFFFF', '#DC2626', '#1E40AF', '#1D4ED8']
+        });
+      }
+    }
+
+    // ========================================================
+    // INITIALIZATION
+    // ========================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      loadSavedState();
+      initWheel();
+      updateQuickCard();
+      updateGamifiedHeader();
+      lucide.createIcons();
+    });
+  </script>
+<canvas height="1024" style="position: fixed; top: 0px; left: 0px; pointer-events: none; z-index: 100;" width="1280"></canvas>
+
+
+<canvas width="1280" height="1024" style="position: fixed; top: 0px; left: 0px; pointer-events: none; z-index: 100;"></canvas></body></html>
